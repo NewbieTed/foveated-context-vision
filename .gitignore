@@ -2,13 +2,12 @@
 data/
 outputs/
 
-# Python
+# Python bytecode and cache
 *.pyc
 __pycache__/
-*.py[cod]
+*.pyo
 *$py.class
 *.so
-.Python
 
 # Virtual environments
 venv/
