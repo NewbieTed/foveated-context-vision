@@ -1,0 +1,44 @@
+model_type: cross_attention
+
+seed: 42
+data_root: ./data/oxford_pets
+batch_size: 32
+num_workers: 4
+epochs: 30
+backbone: resnet18
+pretrained: true
+
+# Cross-attention specific
+num_attn_layers: 1  # REDUCED from 2 - simpler model
+num_attn_heads: 8
+attn_dropout: 0.3  # INCREASED from 0.2
+classifier_dropout: 0.3  # INCREASED from 0.2
+
+# Molmo-inspired improvements
+freeze_encoders: true  # Keep frozen
+multi_layer_features: true  # Keep multi-layer
+
+# Even more aggressive regularization
+lr: 0.00005  # REDUCED from 0.0001 - slower learning
+encoder_lr: 0.00001  # Keep low
+fusion_lr: 0.000025  # REDUCED from 0.00005
+
+optimizer: adamw
+weight_decay: 0.001  # INCREASED from 0.0001 - stronger regularization
+
+# Scheduler
+scheduler: cosine
+
+# Data
+fovea_size: 224
+periphery_size: 112
+roi_expand_scale: 1.15
+train_val_split: 0.9
+
+# Augmentation - keep same
+hflip_prob: 0.5
+color_jitter: true
+jitter_brightness: 0.2
+jitter_contrast: 0.2
+jitter_saturation: 0.2
+jitter_hue: 0.1

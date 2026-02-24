@@ -46,7 +46,7 @@ def train_epoch(model, loader, criterion, optimizer, device, config):
     
     pbar = tqdm(loader, desc='Training')
     for batch_idx, batch in enumerate(pbar):
-        if model_type == 'dual_stream':
+        if model_type in ['dual_stream', 'cross_attention']:
             fovea_crops, periphery_views, bboxes, targets = batch
             fovea_crops = fovea_crops.to(device)
             periphery_views = periphery_views.to(device)
@@ -96,7 +96,7 @@ def validate(model, loader, criterion, device, config):
     with torch.no_grad():
         pbar = tqdm(loader, desc='Validation')
         for batch in pbar:
-            if model_type == 'dual_stream':
+            if model_type in ['dual_stream', 'cross_attention']:
                 fovea_crops, periphery_views, bboxes, targets = batch
                 fovea_crops = fovea_crops.to(device)
                 periphery_views = periphery_views.to(device)
@@ -159,7 +159,7 @@ def main():
     
     # Create datasets
     model_type = config.get('model_type', 'dual_stream')
-    return_bbox = model_type in ['dual_stream', 'baseline_crop']
+    return_bbox = model_type in ['dual_stream', 'cross_attention', 'baseline_crop']
     
     train_transform = create_transforms(config, is_train=True)
     val_transform = create_transforms(config, is_train=False)

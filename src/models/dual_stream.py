@@ -2,6 +2,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from .backbones import FeatureExtractor
+from .cross_attention_model import CrossAttentionDualStream
 
 
 class DualStreamModel(nn.Module):
@@ -153,7 +154,29 @@ def create_model(config: dict, num_classes: int) -> nn.Module:
     if model_type == 'dual_stream':
         fusion_method = config.get('fusion_method', 'concat')
         return DualStreamModel(num_classes, backbone, pretrained, dropout, fusion_method)
-    elif model_type == 'baseline_full':
+    elif model_type == 'cross_attention':
+        # Cross-attention specific parameters
+        num_attn_layers = config.get('num_attn_layers', 2)
+        num_attn_heads = config.get('num_attn_heads', 8)
+        attn_dropout = config.get('attn_dropout', 0.1)
+        classifier_dropout = config.get('classifier_dropout', dropout)
+        
+        # Molmo-inspired improvements
+        freeze_encoders = config.get('freeze_encoders', False)
+        multi_layer_features = config.get('multi_layer_features', True)
+        
+        return CrossAttentionDualStream(
+            num_classes=num_classes,
+            backbone=backbone,
+            pretrained=pretrained,
+            num_attn_layers=num_attn_layers,
+            num_attn_heads=num_attn_heads,
+            attn_dropout=attn_dropout,
+            classifier_dropout=classifier_dropout,
+            freeze_encoders=freeze_encoders,
+            multi_layer_features=multi_layer_features
+        )
+    elif model_type in ['baseline_full', 'baseline_resnet34']:
         return BaselineFullModel(num_classes, backbone, pretrained, dropout)
     elif model_type == 'baseline_crop':
         return BaselineCropModel(num_classes, backbone, pretrained, dropout)

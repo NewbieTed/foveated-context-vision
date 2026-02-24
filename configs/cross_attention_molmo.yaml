@@ -1,0 +1,45 @@
+model_type: cross_attention
+
+seed: 42
+data_root: ./data/oxford_pets
+batch_size: 32
+num_workers: 4
+epochs: 30
+backbone: resnet18
+pretrained: true
+
+# Cross-attention specific
+num_attn_layers: 2
+num_attn_heads: 8
+attn_dropout: 0.2
+classifier_dropout: 0.2
+
+# Molmo-inspired improvements
+freeze_encoders: true  # Freeze pretrained encoders, train only attention+classifier
+multi_layer_features: true  # Extract features from layer3 + layer4
+
+# Component-wise learning rates (inspired by Molmo)
+# Base LR is for classifier, others are scaled from this
+lr: 0.0001  # Classifier LR
+encoder_lr: 0.00001  # 10x lower for encoders (if not frozen)
+fusion_lr: 0.00005  # 50% of base LR for attention layers
+
+optimizer: adamw
+weight_decay: 0.0001
+
+# Scheduler
+scheduler: cosine
+
+# Data
+fovea_size: 224
+periphery_size: 112
+roi_expand_scale: 1.15
+train_val_split: 0.9
+
+# Augmentation
+hflip_prob: 0.5
+color_jitter: true
+jitter_brightness: 0.2
+jitter_contrast: 0.2
+jitter_saturation: 0.2
+jitter_hue: 0.1

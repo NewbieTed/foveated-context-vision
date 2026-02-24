@@ -119,16 +119,21 @@ class OxfordPetsDataset(Dataset):
                         'class_id': class_id
                     })
         
-        # For train/val split, use deterministic split
+        # For train/val split from trainval.txt
+        # Split: 90% train, 10% val (use all of trainval since we have official test set)
         if self.split in ['train', 'val']:
             np.random.seed(42)
             indices = np.random.permutation(len(samples))
+            
+            # 90/10 split for train/val from trainval
             split_idx = int(len(samples) * 0.9)
             
             if self.split == 'train':
                 samples = [samples[i] for i in indices[:split_idx]]
-            else:
+            else:  # val
                 samples = [samples[i] for i in indices[split_idx:]]
+        
+        # test split uses official test.txt as-is
         
         return samples
     
@@ -184,6 +189,27 @@ class OxfordPetsDataset(Dataset):
         # Apply transforms if provided (augmentations + normalization)
         if self.transform:
             image, bbox = self.transform(image, bbox)
+        
+        # Validate bbox after transforms (transforms might have changed image size)
+        _, img_h, img_w = image.shape
+        x_min, y_min, x_max, y_max = bbox
+        
+        # Ensure bbox is within image bounds
+        x_min = max(0, min(x_min, img_w - 1))
+        y_min = max(0, min(y_min, img_h - 1))
+        x_max = max(x_min + 1, min(x_max, img_w))
+        y_max = max(y_min + 1, min(y_max, img_h))
+        
+        # Ensure minimum size
+        if x_max - x_min < 10 or y_max - y_min < 10:
+            # Fall back to center crop
+            crop_size = min(img_w, img_h) // 2
+            x_min = (img_w - crop_size) // 2
+            y_min = (img_h - crop_size) // 2
+            x_max = x_min + crop_size
+            y_max = y_min + crop_size
+        
+        bbox = (x_min, y_min, x_max, y_max)
         
         # Now image is a normalized tensor with original resolution
         # For dual-stream and crop models, extract views at appropriate resolutions

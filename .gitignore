@@ -2,6 +2,12 @@
 /data/
 /outputs/
 
+# Archived/experimental files
+.trash/
+
+# Personal notes and presentation prep (not for TAs)
+.notes/
+
 # Python bytecode and cache
 *.pyc
 __pycache__/

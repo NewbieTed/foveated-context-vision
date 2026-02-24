@@ -48,6 +48,10 @@ def evaluate(model, loader, device, config, perturbation=None):
     
     model_type = config.get('model_type', 'dual_stream')
     
+    # Cross-attention models are also dual-stream
+    if model_type in ['cross_attention', 'cross_attention_vanilla', 'cross_attention_molmo']:
+        model_type = 'dual_stream'
+    
     with torch.no_grad():
         pbar = tqdm(loader, desc='Evaluating')
         for batch in pbar:
@@ -148,7 +152,8 @@ def main():
     
     # Create dataset
     model_type = config.get('model_type', 'dual_stream')
-    return_bbox = model_type in ['dual_stream', 'baseline_crop']
+    # Cross-attention models are also dual-stream
+    return_bbox = model_type in ['dual_stream', 'baseline_crop', 'cross_attention', 'cross_attention_vanilla', 'cross_attention_molmo']
     
     transform = create_transforms(config, is_train=False)
     

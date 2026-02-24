@@ -1,193 +1,219 @@
-# Foveal-Peripheral Dual-Input Pet Classifier
+# Foveated Vision for Fine-Grained Classification
 
-A dual-stream vision model for pet classification using the Oxford-IIIT Pet Dataset. The model processes both high-resolution foveal (head region) and low-resolution peripheral (full image) views to improve classification accuracy and robustness.
+A biologically-inspired dual-stream architecture with cross-attention fusion for fine-grained pet breed classification.
 
-## Overview
+## Project Overview
 
-This project implements a biologically-inspired dual-stream architecture that mimics human visual attention:
-- **Foveal stream**: Processes high-resolution crops of the pet's head region (224x224)
-- **Peripheral stream**: Processes low-resolution full image context (112x112)
-- **Fusion**: Concatenates features from both streams for final classification
+This project implements a foveated vision system that mimics human visual processing:
+- **Foveal stream**: High-resolution (224×224) processing of the region of interest (pet head)
+- **Peripheral stream**: Low-resolution (112×112) processing of the full image for context
+- **Cross-attention fusion**: Learned attention mechanism to combine both streams
 
-## Project Structure
+## Key Results
+
+| Model | Parameters | Val Accuracy | Notes |
+|-------|-----------|--------------|-------|
+| Baseline ResNet34 | 21M | 94.29% | Parameter-matched baseline |
+| Baseline Crop (foveal only) | 11M | 93.21% | Single stream |
+| Baseline Full Image | 11M | 92.39% | Single stream |
+| Dual-Stream (concat) | 22M | 91.58% | Naive concatenation |
+| **Cross-Attention (vanilla)** | **35M** | **87.23%** | **Learned attention fusion** |
+| Cross-Attention + Molmo | 51M (28M trainable) | 84.78% | Molmo improvements hurt |
+
+## Architecture Highlights
+
+### Cross-Attention Fusion
+
+Our main contribution is a cross-attention mechanism that allows foveal and peripheral streams to interact:
+
+1. **Spatial feature preservation**: Extract 7×7 foveal tokens and 4×4 peripheral tokens
+2. **Bidirectional attention**: Foveal→Peripheral and Peripheral→Foveal (2 layers, 8 heads)
+3. **Learned fusion**: Model learns which peripheral context is relevant for each foveal feature
+
+**Result**: Cross-attention (87.23%) underperforms crop-only baseline (93.21%), showing that for pet breed classification, the foveal region alone is more discriminative than learned fusion with peripheral context.
+
+### Molmo-Inspired Improvements (Negative Result)
+
+We tested improvements from Molmo (CVPR 2025):
+
+1. **Multi-layer feature extraction**: Combines ResNet layer3 (textures) + layer4 (semantics) → 768-d features
+2. **Spatial position embeddings**: Learned embeddings for 49 foveal + 16 peripheral spatial positions
+3. **Frozen encoders**: Pretrained encoders frozen, only attention + classifier trained
+4. **Component-wise learning rates**: Different LRs for encoders (1e-5), attention (5e-5), classifier (1e-4)
+5. **Component-wise gradient clipping**: Separate clipping per component for stability
+
+**Result**: Molmo improvements actually hurt performance (84.78% vs 87.23% vanilla), likely due to:
+- Frozen encoders preventing feature adaptation
+- Multi-layer features adding noise
+- Over-regularization limiting model capacity
+
+### Model Statistics
+
+**Vanilla Cross-Attention**:
+- Total parameters: 35M
+- All parameters trainable
+- Feature dimension: 512-d (layer4 only)
+
+**Cross-Attention + Molmo**:
+- Total parameters: 50.9M
+- Trainable parameters: 28.5M (attention + classifier)
+- Frozen parameters: 22.5M (pretrained encoders)
+- Feature dimension: 768-d (layer3 + layer4)
+
+## Repository Structure
 
 ```
-.
-├── configs/                 # Configuration files
-│   ├── base.yaml
-│   ├── dual_stream.yaml
-│   ├── baseline_full.yaml
-│   └── baseline_crop.yaml
-├── data/                    # Dataset (gitignored)
+├── configs/                    # Training configurations
+│   ├── baseline_*.yaml        # Baseline model configs
+│   ├── dual_stream.yaml       # Naive dual-stream
+│   └── cross_attention_molmo*.yaml  # Our final models
+├── docs/                      # Documentation
+│   ├── poster_qa.md          # Q&A for poster presentation
+│   ├── molmo_improvements.md # Molmo-inspired improvements
+│   ├── architecture.md       # Architecture details
+│   └── cross_attention_design.md  # Design rationale
 ├── src/
-│   ├── data/               # Data loading and transforms
-│   │   ├── oxford_pets.py
-│   │   ├── transforms.py
-│   │   └── perturbations.py
-│   ├── models/             # Model architectures
-│   │   ├── backbones.py
-│   │   └── dual_stream.py
-│   ├── train/              # Training and evaluation
-│   │   ├── train.py
-│   │   ├── eval.py
-│   │   ├── metrics.py
-│   │   └── utils.py
-│   └── viz/                # Visualization tools
-│       ├── error_analysis.py
-│       └── confusion.py
-├── scripts/                # Utility scripts
+│   ├── data/                 # Data loading and transforms
+│   ├── models/               # Model architectures
+│   ├── train/                # Training scripts
+│   └── viz/                  # Visualization tools
+├── scripts/                  # Training scripts
 │   ├── download_oxford_pets.sh
-│   └── run_all_experiments.sh
-├── outputs/                # Training outputs (gitignored)
-└── requirements.txt
+│   ├── run_hyperparam_search.sh
+│   └── train_and_eval.sh
+└── outputs/                  # Training outputs (gitignored)
+    ├── best_models/          # Saved model checkpoints
+    └── hyperparam_search/    # Search results
 ```
 
-## Setup
+## Quick Start
 
-### 1. Install Dependencies
+### 1. Setup
 
 ```bash
+# Create virtual environment
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+
+# Install dependencies
 pip install -r requirements.txt
-```
 
-### 2. Download Dataset
-
-```bash
+# Download dataset
 bash scripts/download_oxford_pets.sh
 ```
 
-This downloads the Oxford-IIIT Pet Dataset (~800MB) with images and head ROI annotations.
-
-## Usage
-
-### Training
-
-Train individual models:
+### 2. Train Models
 
 ```bash
-# Baseline: Full image
-python src/train/train.py --config configs/baseline_full.yaml --exp_name baseline_full
+# Train baseline models
+python src/train/train.py --config configs/baseline_resnet34.yaml --output_dir outputs/best_models --exp_name baseline_resnet34
+python src/train/train.py --config configs/baseline_crop.yaml --output_dir outputs/best_models --exp_name baseline_crop
 
-# Baseline: Crop only
-python src/train/train.py --config configs/baseline_crop.yaml --exp_name baseline_crop
+# Train dual-stream baseline
+python src/train/train.py --config configs/dual_stream.yaml --output_dir outputs/best_models --exp_name dual_stream
 
-# Dual-stream model
-python src/train/train.py --config configs/dual_stream.yaml --exp_name dual_stream
+# Train cross-attention with Molmo improvements (our approach)
+python src/train/train.py --config configs/cross_attention_molmo.yaml --output_dir outputs/best_models --exp_name cross_attention_molmo
 ```
 
-Or run all experiments:
+### 3. Evaluate
 
 ```bash
-bash scripts/run_all_experiments.sh
+python src/train/eval.py --model_path outputs/best_models/cross_attention_molmo/best_model.pt --config configs/cross_attention_molmo.yaml
 ```
 
-### Evaluation
-
-Evaluate a trained model:
+### 4. Visualize Results
 
 ```bash
-# Clean evaluation
-python src/train/eval.py \
-    --checkpoint outputs/dual_stream/best.pt \
-    --output outputs/dual_stream/eval_clean.json \
-    --split test
-
-# With perturbations (robustness test)
-python src/train/eval.py \
-    --checkpoint outputs/dual_stream/best.pt \
-    --output outputs/dual_stream/eval_perturbed.json \
-    --split test \
-    --perturbations
+python src/viz/plot_results.py --output_dir outputs/best_models
 ```
 
-## Model Architectures
+## Dataset
 
-### Dual-Stream Model
-- Two ResNet18 encoders (pretrained on ImageNet)
-- Foveal encoder: processes 224x224 head crops
-- Peripheral encoder: processes 112x112 full images
-- Feature fusion via concatenation (1024-d)
-- Dropout (p=0.2) + Linear classifier
-- **Parameters**: ~22.4M
+**Oxford-IIIT Pets Dataset**
+- 37 classes (25 dog breeds, 12 cat breeds)
+- 7,390 images with bounding box annotations
+- Train/val split: 90/10 (3,312 train, 368 val)
+- Test set: Separate test.txt file
 
-### Baselines
-1. **baseline_full (ResNet18)**: Single ResNet18 on full 224x224 image (~11.2M params)
-2. **baseline_resnet34**: Single ResNet34 on full 224x224 image (~21.3M params) - **Parameter-matched to dual-stream**
-3. **baseline_crop**: Single ResNet18 on 224x224 head crop only (~11.2M params)
+## Design Justifications
 
-The ResNet34 baseline is critical for isolating whether improvements come from the foveal-peripheral architecture or simply having more parameters.
+All design choices have one of four justifications:
+1. Best option after empirical testing
+2. Default/standard practice in deep learning
+3. Theoretical backing
+4. Reference to credible papers
 
-## Configuration
+See `docs/poster_qa.md` for comprehensive Q&A covering all design decisions.
 
-Key hyperparameters in config files:
+## Key Papers Referenced
 
-```yaml
-# Model
-model_type: dual_stream  # or baseline_full, baseline_crop
-backbone: resnet18
-pretrained: true
-dropout: 0.2
+- **Molmo**: Deitke et al. "Molmo and PixMo: Open Weights and Open Data for State-of-the-Art Vision-Language Models" CVPR 2025
+- **Attention**: Vaswani et al. "Attention Is All You Need" NeurIPS 2017
+- **ResNet**: He et al. "Deep Residual Learning for Image Recognition" CVPR 2016
+- **Biological Vision**: Wandell "Foundations of Vision" 1995
+- **Dual-Stream**: Recasens et al. "Where are they looking?" NIPS 2015
 
-# Data
-fovea_size: 224
-periphery_size: 112
-roi_expand_scale: 1.15  # Expand head bbox by 15%
+## Training Details
 
-# Training
-batch_size: 64
-epochs: 30
-lr: 0.0003
-optimizer: adamw
-weight_decay: 0.0001
-scheduler: cosine
+### Hyperparameters (Cross-Attention Molmo)
 
-# Augmentation
-hflip_prob: 0.5
-color_jitter: true
-```
+- Optimizer: AdamW
+- Learning rates: Classifier (1e-4), Attention (5e-5), Encoders (1e-5, frozen)
+- Weight decay: 1e-4
+- Batch size: 32
+- Epochs: 30
+- Scheduler: Cosine annealing
+- Dropout: 0.2 (attention), 0.2 (classifier)
 
-## Perturbations (Robustness Testing)
+### Data Augmentation
 
-The evaluation script supports several perturbation types:
+- Horizontal flip (50% probability)
+- Color jitter (brightness, contrast, saturation, hue)
+- ROI expansion: 1.15× around bounding box
 
-- **Occlusion**: Random square patches masked out
-- **Background noise**: Gaussian noise added to background
-- **Blur**: Gaussian blur applied to image
+## Observations
 
-Example perturbation configs:
-```python
-{'type': 'occlusion', 'kwargs': {'size': 50, 'num_patches': 1}}
-{'type': 'background_noise', 'kwargs': {'noise_std': 0.2}}
-{'type': 'blur', 'kwargs': {'kernel_size': 9, 'sigma': 2.0}}
-```
+### Why Cross-Attention Underperforms Baselines
 
-## Expected Results
+Our cross-attention model (87.23%) underperforms the crop-only baseline (93.21%). Key insights:
 
-The dual-stream model should show:
-- Improved accuracy over single-view baselines
-- Better robustness to background perturbations
-- Maintained performance when foveal region is occluded (thanks to peripheral stream)
+1. **Head region sufficiency**: For pet breed classification, the head contains most discriminative features
+2. **Peripheral noise**: Without perfect attention, peripheral context adds noise rather than useful information
+3. **Training complexity**: Training two encoders + attention is harder than single encoder
+4. **Overfitting**: Still overfitting (100% train, 87.23% val) despite regularization
 
-## Ablations
+### Molmo Improvements: A Negative Result
 
-To run ablations, modify config files:
+We tested improvements from Molmo (CVPR 2025) and found they **hurt performance**:
 
-1. **Fovea size**: Change `roi_expand_scale` (0.45, 0.60, 0.75)
-2. **Periphery resolution**: Change `periphery_size` (64, 96, 112)
-3. **Fusion method**: Change `fusion_method` (concat, sum)
+| Approach | Best Val Acc | Train Acc | Gap |
+|----------|--------------|-----------|-----|
+| Vanilla Cross-Attention | **87.23%** | 100% | 12.77% |
+| + Molmo Improvements | 84.78% | 99.4% | 14.62% |
 
-## Citation
+**Why Molmo improvements failed**:
+1. **Frozen encoders too aggressive**: Model couldn't adapt features to the task
+2. **Multi-layer features added noise**: Layer3 features may not be useful for fine-grained classification
+3. **Over-regularization**: Component-wise LR + stricter clipping limited learning
+4. **Task mismatch**: Molmo is for VLMs (vision-language), not fine-grained classification
 
-Dataset:
-```
-@InProceedings{parkhi12a,
-  author       = "Parkhi, O. M. and Vedaldi, A. and Zisserman, A. and Jawahar, C.~V.",
-  title        = "Cats and Dogs",
-  booktitle    = "IEEE Conference on Computer Vision and Pattern Recognition",
-  year         = "2012",
-}
-```
+**Key lesson**: Techniques from one domain (VLMs) don't always transfer to another (classification). This is a valuable negative result showing the importance of task-specific design.
+
+## Future Work
+
+1. **Unfreeze encoders**: Allow feature adaptation while using other Molmo techniques
+2. **Simpler architecture**: 1 attention layer instead of 2
+3. **Better regularization**: Dropout, weight decay, data augmentation
+4. **Attention visualization**: Understand what peripheral features are being attended to
+5. **Different tasks**: Test on datasets where peripheral context is more important (e.g., scene classification)
 
 ## License
 
-This project is for research and educational purposes.
+This project is for educational purposes (course project).
+
+## Acknowledgments
+
+- Oxford-IIIT Pets Dataset: Parkhi et al.
+- Molmo paper for architectural insights
+- Course staff for guidance and feedback

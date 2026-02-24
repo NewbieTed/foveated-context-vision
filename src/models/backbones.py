@@ -9,18 +9,21 @@ def get_backbone(name: str = 'resnet18', pretrained: bool = True) -> nn.Module:
     Returns feature extractor that outputs a fixed-size feature vector.
     """
     if name == 'resnet18':
-        model = models.resnet18(pretrained=pretrained)
+        weights = models.ResNet18_Weights.IMAGENET1K_V1 if pretrained else None
+        model = models.resnet18(weights=weights)
         # Remove final FC layer
         feature_dim = model.fc.in_features
         model.fc = nn.Identity()
         return model, feature_dim
     elif name == 'resnet34':
-        model = models.resnet34(pretrained=pretrained)
+        weights = models.ResNet34_Weights.IMAGENET1K_V1 if pretrained else None
+        model = models.resnet34(weights=weights)
         feature_dim = model.fc.in_features
         model.fc = nn.Identity()
         return model, feature_dim
     elif name == 'resnet50':
-        model = models.resnet50(pretrained=pretrained)
+        weights = models.ResNet50_Weights.IMAGENET1K_V1 if pretrained else None
+        model = models.resnet50(weights=weights)
         feature_dim = model.fc.in_features
         model.fc = nn.Identity()
         return model, feature_dim
